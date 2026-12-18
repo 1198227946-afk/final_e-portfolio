@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="An interactive gravity laboratory for visualizing orbital motion, cosmic expansion, and collisions.">
+  <title>Mechanics Phenomena Visualized</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #02050b;
+      --panel: rgba(5, 13, 25, 0.88);
+      --line: rgba(102, 198, 255, 0.22);
+      --cyan: #70d7ff;
+      --cyan-bright: #c5f2ff;
+      --muted: #7793a8;
+      --text: #e8f7ff;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; min-height: 100%; }
+    body {
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "Segoe UI", system-ui, sans-serif;
+    }
+    button, input { font: inherit; }
+    button { color: inherit; }
+
+    .topbar {
+      height: 66px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 0 24px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(3, 9, 18, 0.96);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+      position: relative;
+      z-index: 10;
+    }
+    .title-group { display: flex; align-items: center; gap: 13px; min-width: 0; }
+    .title-mark {
+      width: 28px;
+      height: 28px;
+      flex: 0 0 auto;
+      border: 1px solid var(--cyan);
+      border-radius: 50%;
+      position: relative;
+      box-shadow: 0 0 15px rgba(112, 215, 255, 0.25);
+    }
+    .title-mark::before {
+      content: "";
+      position: absolute;
+      inset: 7px;
+      border-radius: 50%;
+      background: var(--cyan-bright);
+      box-shadow: 0 0 10px var(--cyan);
+    }
+    .title-mark::after {
+      content: "";
+      position: absolute;
+      left: -5px;
+      right: -5px;
+      top: 12px;
+      height: 5px;
+      border: 1px solid var(--cyan);
+      border-radius: 50%;
+      transform: rotate(-24deg);
+    }
+    h1 {
+      font-family: Consolas, "SFMono-Regular", monospace;
+      font-size: clamp(0.95rem, 2vw, 1.25rem);
+      font-weight: 600;
+      letter-spacing: 0.055em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .back-link {
+      flex: 0 0 auto;
+      color: var(--muted);
+      text-decoration: none;
+      font: 600 0.73rem/1 Consolas, monospace;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      transition: color 0.2s ease;
+    }
+    .back-link:hover { color: var(--cyan); }
+
+    .observatory {
+      position: relative;
+      height: calc(100vh - 66px);
+      min-height: 420px;
+      overflow: hidden;
+      background: #000;
+      isolation: isolate;
+    }
+    #universe {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: #000;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    .observatory::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background: repeating-linear-gradient(0deg, transparent 0 3px, rgba(100, 190, 255, 0.017) 3px 4px);
+    }
+    .corner {
+      position: absolute;
+      z-index: 2;
+      width: 28px;
+      height: 28px;
+      pointer-events: none;
+      opacity: 0.65;
+    }
+    .corner-tl { left: 12px; top: 12px; border-left: 1px solid var(--cyan); border-top: 1px solid var(--cyan); }
+    .corner-tr { right: 12px; top: 12px; border-right: 1px solid var(--cyan); border-top: 1px solid var(--cyan); }
+    .corner-bl { left: 12px; bottom: 12px; border-left: 1px solid var(--cyan); border-bottom: 1px solid var(--cyan); }
+    .corner-br { right: 12px; bottom: 12px; border-right: 1px solid var(--cyan); border-bottom: 1px solid var(--cyan); }
+
+    .control-panel {
+      position: absolute;
+      z-index: 5;
+      top: 28px;
+      left: 28px;
+      width: 238px;
+      padding: 17px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 15px 45px rgba(0, 0, 0, 0.42), inset 0 0 25px rgba(65, 160, 220, 0.025);
+    }
+    .panel-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      padding-bottom: 11px;
+      border-bottom: 1px solid var(--line);
+      color: var(--cyan);
+      font: 600 0.68rem/1 Consolas, monospace;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #79ffc7;
+      box-shadow: 0 0 8px #79ffc7;
+    }
+    .live-dot.paused { background: #ffbd69; box-shadow: 0 0 8px #ffbd69; }
+    .slider-control { margin-bottom: 14px; }
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 7px;
+      color: #a9c2d2;
+      font-size: 0.72rem;
+    }
+    .slider-label output {
+      color: var(--cyan-bright);
+      font: 0.68rem/1 Consolas, monospace;
+    }
+    input[type="range"] {
+      width: 100%;
+      height: 3px;
+      display: block;
+      appearance: none;
+      border-radius: 3px;
+      outline: none;
+      background: linear-gradient(90deg, #397a9d, #172b3c);
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      appearance: none;
+      width: 11px;
+      height: 11px;
+      border: 2px solid #06111e;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 8px rgba(112, 215, 255, 0.75);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 8px;
+      height: 8px;
+      border: 2px solid #06111e;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 8px rgba(112, 215, 255, 0.75);
+    }
+    .switches {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 17px 0 15px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+    }
+    .switch-label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      color: #a9c2d2;
+      font-size: 0.69rem;
+      cursor: pointer;
+    }
+    .switch-label input { position: absolute; opacity: 0; pointer-events: none; }
+    .switch-track {
+      width: 27px;
+      height: 14px;
+      padding: 2px;
+      flex: 0 0 auto;
+      border: 1px solid #315065;
+      border-radius: 10px;
+      background: #0a1723;
+      transition: 0.2s ease;
+    }
+    .switch-track::after {
+      content: "";
+      display: block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #658094;
+      transition: 0.2s ease;
+    }
+    .switch-label input:checked + .switch-track {
+      border-color: #4eb6df;
+      background: rgba(64, 178, 222, 0.2);
+    }
+    .switch-label input:checked + .switch-track::after {
+      transform: translateX(12px);
+      background: var(--cyan);
+      box-shadow: 0 0 7px var(--cyan);
+    }
+    .switch-label input:focus-visible + .switch-track { outline: 2px solid #fff; outline-offset: 3px; }
+    .button-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .control-button {
+      min-height: 31px;
+      border: 1px solid #29465b;
+      border-radius: 2px;
+      background: rgba(18, 39, 55, 0.6);
+      color: #a9c7d9;
+      font: 600 0.65rem/1 Consolas, monospace;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+    }
+    .control-button:hover, .control-button.active {
+      border-color: var(--cyan);
+      background: rgba(56, 154, 196, 0.16);
+      color: var(--cyan-bright);
+    }
+    .control-button.danger:hover { border-color: #ff7482; color: #ff9aa5; background: rgba(255, 80, 100, 0.09); }
+
+    .body-counter {
+      position: absolute;
+      z-index: 4;
+      top: 28px;
+      right: 28px;
+      min-width: 112px;
+      padding: 11px 15px;
+      border: 1px solid var(--line);
+      background: rgba(5, 13, 25, 0.78);
+      backdrop-filter: blur(8px);
+      text-align: right;
+      font: 0.62rem/1.3 Consolas, monospace;
+      color: var(--muted);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    .body-counter strong {
+      display: block;
+      margin-top: 3px;
+      color: var(--cyan-bright);
+      font-size: 1.35rem;
+      font-weight: 400;
+      letter-spacing: 0.04em;
+      text-shadow: 0 0 12px rgba(112, 215, 255, 0.45);
+    }
+    .instruction {
+      position: absolute;
+      z-index: 4;
+      left: 50%;
+      bottom: 25px;
+      transform: translateX(-50%);
+      width: max-content;
+      max-width: calc(100% - 48px);
+      padding: 10px 17px;
+      border: 1px solid rgba(102, 198, 255, 0.14);
+      background: rgba(3, 10, 19, 0.75);
+      color: #87a7bb;
+      text-align: center;
+      font: 0.67rem/1.5 Consolas, monospace;
+      letter-spacing: 0.025em;
+      pointer-events: none;
+    }
+    .instruction span { color: var(--cyan); }
+
+    @media (max-width: 640px) {
+      .topbar { height: 58px; padding: 0 15px; gap: 12px; }
+      .title-mark { display: none; }
+      .back-link { font-size: 0.62rem; }
+      .observatory { height: calc(100vh - 58px); min-height: 560px; }
+      .control-panel { top: 18px; left: 18px; width: 205px; padding: 13px; }
+      .panel-heading { margin-bottom: 12px; }
+      .slider-control { margin-bottom: 11px; }
+      .body-counter { top: 18px; right: 18px; min-width: 72px; padding: 9px; }
+      .instruction { bottom: 18px; font-size: 0.59rem; max-width: calc(100% - 32px); width: calc(100% - 32px); }
+    }
+    @media (max-height: 690px) and (min-width: 641px) {
+      .control-panel { top: 18px; left: 18px; padding: 12px 15px; }
+      .panel-heading { margin-bottom: 10px; padding-bottom: 8px; }
+      .slider-control { margin-bottom: 10px; }
+      .switches { margin: 11px 0; padding-top: 10px; }
+      .body-counter { top: 18px; right: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="title-group">
+      <span class="title-mark" aria-hidden="true"></span>
+      <h1>Mechanics Phenomena Visualized</h1>
+    </div>
+    <div style="display:flex;gap:18px;align-items:center;">
+      <a class="back-link" href="reflective-report.html" aria-label="Open Reflective Report">Reflective Report</a>
+      <a class="back-link" href="projects.html" aria-label="Back to Projects">← Projects</a>
+    </div>
+  </header>
+
+  <main class="observatory">
+    <canvas id="universe" aria-label="Interactive gravitational simulation. Drag and release to launch a body, or click to place one at rest."></canvas>
+    <span class="corner corner-tl"></span><span class="corner corner-tr"></span>
+    <span class="corner corner-bl"></span><span class="corner corner-br"></span>
+
+    <section class="control-panel" aria-label="Simulation controls">
+      <div class="panel-heading">
+        <span>Gravity console</span>
+        <span class="live-dot" id="liveDot" title="Simulation running"></span>
+      </div>
+
+      <div class="slider-control">
+        <label class="slider-label" for="gravity">
+          <span>Gravity strength</span><output id="gravityValue" for="gravity">1.00×</output>
+        </label>
+        <input id="gravity" type="range" min="0.2" max="3" step="0.05" value="1">
+      </div>
+      <div class="slider-control">
+        <label class="slider-label" for="expansion">
+          <span>Cosmic expansion</span><output id="expansionValue" for="expansion">0.00×</output>
+        </label>
+        <input id="expansion" type="range" min="0" max="1.5" step="0.05" value="0">
+      </div>
+      <div class="slider-control">
+        <label class="slider-label" for="newMass">
+          <span>New body mass</span><output id="massValue" for="newMass">4.0 M</output>
+        </label>
+        <input id="newMass" type="range" min="0.5" max="24" step="0.5" value="4">
+      </div>
+
+      <div class="switches">
+        <label class="switch-label">
+          <input id="trails" type="checkbox" checked>
+          <span class="switch-track" aria-hidden="true"></span><span>Trails</span>
+        </label>
+        <label class="switch-label">
+          <input id="merging" type="checkbox" checked>
+          <span class="switch-track" aria-hidden="true"></span><span>Merge</span>
+        </label>
+      </div>
+
+      <div class="button-grid">
+        <button class="control-button" id="pauseButton" type="button">Pause</button>
+        <button class="control-button danger" id="clearButton" type="button">Clear</button>
+        <button class="control-button active" id="galaxyButton" type="button">Galaxy</button>
+        <button class="control-button" id="binaryButton" type="button">Binary</button>
+      </div>
+    </section>
+
+    <div class="body-counter" aria-live="polite">Bodies<strong id="bodyCount">0</strong></div>
+    <p class="instruction"><span>Drag to launch a body</span> — Click to place at rest — sliders tune G &amp; expansion</p>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const canvas = document.getElementById('universe');
+      const ctx = canvas.getContext('2d');
+      const gravityInput = document.getElementById('gravity');
+      const expansionInput = document.getElementById('expansion');
+      const massInput = document.getElementById('newMass');
+      const trailsInput = document.getElementById('trails');
+      const mergingInput = document.getElementById('merging');
+      const pauseButton = document.getElementById('pauseButton');
+      const galaxyButton = document.getElementById('galaxyButton');
+      const binaryButton = document.getElementById('binaryButton');
+      const bodyCount = document.getElementById('bodyCount');
+      const liveDot = document.getElementById('liveDot');
+      const MAX_BODIES = 180;
+      const BASE_G = 1200;
+      const TRAIL_LENGTH = 70;
+
+      let width = 1;
+      let height = 1;
+      let bodies = [];
+      let stars = [];
+      let pulses = [];
+      let paused = false;
+      let drag = null;
+      let lastTime = performance.now();
+
+      const random = (min, max) => min + Math.random() * (max - min);
+
+      function styleForMass(mass) {
+        if (mass >= 180) {
+          return { color: '#ff655f', core: '#fff0ce', rgb: '255, 101, 95' };
+        }
+        const t = Math.min(1, Math.max(0, Math.log(mass / 8) / Math.log(4)));
+        const low = [168, 222, 255];
+        const high = [255, 91, 99];
+        const rgb = low.map((value, i) => Math.round(value + (high[i] - value) * t));
+        return {
+          color: `rgb(${rgb.join(',')})`,
+          core: t > 0.65 ? '#ffe1d5' : '#f2fbff',
+          rgb: rgb.join(', ')
+        };
+      }
+
+      function makeBody(x, y, vx, vy, mass) {
+        const style = styleForMass(mass);
+        return {
+          x, y, vx, vy, mass,
+          radius: Math.max(2.2, Math.cbrt(mass) * 3.2),
+          color: style.color,
+          core: style.core,
+          rgb: style.rgb,
+          trail: [],
+          ax: 0,
+          ay: 0
+        };
+      }
+
+      function addBody(x, y, vx, vy, mass) {
+        if (bodies.length >= MAX_BODIES) return;
+        bodies.push(makeBody(x, y, vx, vy, mass));
+        updateCounter();
+      }
+
+      function updateCounter() {
+        bodyCount.textContent = String(bodies.length);
+      }
+
+      function setPaused(value) {
+        paused = value;
+        pauseButton.textContent = paused ? 'Resume' : 'Pause';
+        pauseButton.classList.toggle('active', paused);
+        liveDot.classList.toggle('paused', paused);
+        liveDot.title = paused ? 'Simulation paused' : 'Simulation running';
+      }
+
+      function setActivePreset(name) {
+        galaxyButton.classList.toggle('active', name === 'galaxy');
+        binaryButton.classList.toggle('active', name === 'binary');
+      }
+
+      function createGalaxy() {
+        bodies = [];
+        pulses = [];
+        drag = null;
+        const cx = width * 0.54;
+        const cy = height * 0.5;
+        const centralMass = 1500;
+        const g = Number(gravityInput.value) * BASE_G;
+        const outerRadius = Math.min(width * 0.43, height * 0.45);
+        addBody(cx, cy, 0, 0, centralMass);
+
+        const ringCounts = [4, 5, 6, 7, 8, 8];
+        const innerRadius = Math.max(78, outerRadius * 0.26);
+        ringCounts.forEach((count, ringIndex) => {
+          const radius = innerRadius + (outerRadius - innerRadius) * ringIndex / (ringCounts.length - 1);
+          const speed = Math.sqrt(g * centralMass / radius);
+          const phase = random(0, Math.PI * 2);
+          for (let i = 0; i < count; i++) {
+            const angle = phase + i / count * Math.PI * 2;
+            const x = cx + Math.cos(angle) * radius;
+            const y = cy + Math.sin(angle) * radius;
+            addBody(x, y, -Math.sin(angle) * speed, Math.cos(angle) * speed, random(0.7, 6));
+          }
+        });
+        setActivePreset('galaxy');
+        setPaused(false);
+        updateCounter();
+      }
+
+      function createBinary() {
+        bodies = [];
+        pulses = [];
+        drag = null;
+        const cx = width * 0.52;
+        const cy = height * 0.5;
+        const g = Number(gravityInput.value) * BASE_G;
+        const starMass = 680;
+        const orbitRadius = Math.min(90, width * 0.12, height * 0.14);
+        const starSpeed = Math.sqrt(g * starMass / (4 * orbitRadius));
+
+        addBody(cx - orbitRadius, cy, 0, -starSpeed, starMass);
+        addBody(cx + orbitRadius, cy, 0, starSpeed, starMass);
+
+        const outerRadius = Math.min(width * 0.43, height * 0.44);
+        const innerRadius = orbitRadius * 2.8;
+        const ringCounts = [5, 6, 7, 8];
+        ringCounts.forEach((count, ringIndex) => {
+          const radius = innerRadius + (outerRadius - innerRadius) * ringIndex / (ringCounts.length - 1);
+          const speed = Math.sqrt(g * starMass * 2 / radius);
+          const phase = random(0, Math.PI * 2);
+          for (let i = 0; i < count; i++) {
+            const angle = phase + i / count * Math.PI * 2;
+            const x = cx + Math.cos(angle) * radius;
+            const y = cy + Math.sin(angle) * radius;
+            addBody(x, y, -Math.sin(angle) * speed, Math.cos(angle) * speed, random(0.6, 4));
+          }
+        });
+        setActivePreset('binary');
+        setPaused(false);
+        updateCounter();
+      }
+
+      function mergeBodies(a, b) {
+        const mass = a.mass + b.mass;
+        const trail = (a.mass >= b.mass ? a.trail : b.trail).slice();
+        const merged = makeBody(
+          (a.x * a.mass + b.x * b.mass) / mass,
+          (a.y * a.mass + b.y * b.mass) / mass,
+          (a.vx * a.mass + b.vx * b.mass) / mass,
+          (a.vy * a.mass + b.vy * b.mass) / mass,
+          mass
+        );
+        merged.trail = trail.slice(-TRAIL_LENGTH);
+        pulses.push({ x: merged.x, y: merged.y, radius: merged.radius, alpha: 0.75, rgb: merged.rgb });
+        return merged;
+      }
+
+      function bounce(a, b, nx, ny, distance, minimum) {
+        const totalMass = a.mass + b.mass;
+        const overlap = minimum - distance;
+        if (overlap > 0) {
+          a.x -= nx * overlap * (b.mass / totalMass);
+          a.y -= ny * overlap * (b.mass / totalMass);
+          b.x += nx * overlap * (a.mass / totalMass);
+          b.y += ny * overlap * (a.mass / totalMass);
+        }
+        const relativeSpeed = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+        if (relativeSpeed >= 0) return;
+        const impulse = -(1.85 * relativeSpeed) / (1 / a.mass + 1 / b.mass);
+        a.vx -= impulse * nx / a.mass;
+        a.vy -= impulse * ny / a.mass;
+        b.vx += impulse * nx / b.mass;
+        b.vy += impulse * ny / b.mass;
+      }
+
+      function updatePhysics(dt) {
+        const g = Number(gravityInput.value) * BASE_G;
+        const expansion = Number(expansionInput.value) * 0.012;
+
+        for (const body of bodies) {
+          body.ax = 0;
+          body.ay = 0;
+        }
+
+        for (let i = 0; i < bodies.length; i++) {
+          for (let j = i + 1; j < bodies.length; j++) {
+            const a = bodies[i];
+            const b = bodies[j];
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const distanceSquared = dx * dx + dy * dy + 36;
+            const inverseCube = 1 / Math.pow(distanceSquared, 1.5);
+            const factor = g * inverseCube;
+            a.ax += dx * factor * b.mass;
+            a.ay += dy * factor * b.mass;
+            b.ax -= dx * factor * a.mass;
+            b.ay -= dy * factor * a.mass;
+          }
+        }
+
+        const cx = width * 0.5;
+        const cy = height * 0.5;
+        for (const body of bodies) {
+          body.vx += (body.ax + (body.x - cx) * expansion) * dt;
+          body.vy += (body.ay + (body.y - cy) * expansion) * dt;
+          body.x += body.vx * dt;
+          body.y += body.vy * dt;
+        }
+
+        for (let i = 0; i < bodies.length; i++) {
+          for (let j = i + 1; j < bodies.length; j++) {
+            const a = bodies[i];
+            const b = bodies[j];
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const distance = Math.hypot(dx, dy) || 0.001;
+            const minimum = a.radius + b.radius;
+            if (distance >= minimum) continue;
+            if (mergingInput.checked) {
+              bodies[i] = mergeBodies(a, b);
+              bodies.splice(j, 1);
+              j--;
+            } else {
+              bounce(a, b, dx / distance, dy / distance, distance, minimum);
+            }
+          }
+        }
+      }
+
+      function recordTrails() {
+        for (const body of bodies) {
+          if (!trailsInput.checked) {
+            body.trail.length = 0;
+            continue;
+          }
+          const last = body.trail[body.trail.length - 1];
+          if (!last || Math.hypot(body.x - last.x, body.y - last.y) > 2) {
+            body.trail.push({ x: body.x, y: body.y });
+            if (body.trail.length > TRAIL_LENGTH) body.trail.shift();
+          }
+        }
+      }
+
+      function resizeCanvas() {
+        const rect = canvas.getBoundingClientRect();
+        const nextWidth = Math.max(1, rect.width);
+        const nextHeight = Math.max(1, rect.height);
+        const oldWidth = width;
+        const oldHeight = height;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = nextWidth;
+        height = nextHeight;
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        if (oldWidth > 1 && oldHeight > 1 && bodies.length) {
+          const sx = width / oldWidth;
+          const sy = height / oldHeight;
+          for (const body of bodies) {
+            body.x *= sx;
+            body.y *= sy;
+            for (const point of body.trail) {
+              point.x *= sx;
+              point.y *= sy;
+            }
+          }
+        }
+
+        const starCount = Math.round(width * height / 7500);
+        stars = Array.from({ length: starCount }, () => ({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          radius: random(0.25, 1.1),
+          alpha: random(0.15, 0.65),
+          phase: random(0, Math.PI * 2)
+        }));
+      }
+
+      function drawBackground(time) {
+        ctx.fillStyle = '#010308';
+        ctx.fillRect(0, 0, width, height);
+
+        const glow = ctx.createRadialGradient(width * 0.52, height * 0.5, 0, width * 0.52, height * 0.5, Math.max(width, height) * 0.65);
+        glow.addColorStop(0, 'rgba(12, 36, 59, 0.20)');
+        glow.addColorStop(0.6, 'rgba(3, 11, 22, 0.08)');
+        glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, width, height);
+
+        for (const star of stars) {
+          const twinkle = 0.75 + Math.sin(time * 0.0012 + star.phase) * 0.25;
+          ctx.fillStyle = `rgba(170, 216, 255, ${star.alpha * twinkle})`;
+          ctx.beginPath();
+          ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function drawTrails() {
+        if (!trailsInput.checked) return;
+        ctx.lineCap = 'round';
+        for (const body of bodies) {
+          if (body.trail.length < 2) continue;
+          const first = body.trail[0];
+          const last = body.trail[body.trail.length - 1];
+          const gradient = ctx.createLinearGradient(first.x, first.y, last.x, last.y);
+          gradient.addColorStop(0, `rgba(${body.rgb}, 0)`);
+          gradient.addColorStop(1, `rgba(${body.rgb}, 0.42)`);
+          ctx.strokeStyle = gradient;
+          ctx.lineWidth = Math.max(0.6, body.radius * 0.2);
+          ctx.beginPath();
+          ctx.moveTo(first.x, first.y);
+          for (let i = 1; i < body.trail.length; i++) {
+            ctx.lineTo(body.trail[i].x, body.trail[i].y);
+          }
+          ctx.stroke();
+        }
+      }
+
+      function drawBodies() {
+        for (const body of bodies) {
+          ctx.save();
+          ctx.shadowColor = body.color;
+          ctx.shadowBlur = Math.min(34, 8 + body.radius * 0.7);
+          const gradient = ctx.createRadialGradient(
+            body.x - body.radius * 0.28,
+            body.y - body.radius * 0.3,
+            body.radius * 0.05,
+            body.x,
+            body.y,
+            body.radius
+          );
+          gradient.addColorStop(0, body.core);
+          gradient.addColorStop(0.35, body.color);
+          gradient.addColorStop(1, `rgba(${body.rgb}, 0.42)`);
+          ctx.fillStyle = gradient;
+          ctx.beginPath();
+          ctx.arc(body.x, body.y, body.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function drawPulses(dt) {
+        pulses = pulses.filter(pulse => pulse.alpha > 0.02);
+        for (const pulse of pulses) {
+          if (!paused) {
+            pulse.radius += 65 * dt;
+            pulse.alpha *= Math.pow(0.06, dt);
+          }
+          ctx.strokeStyle = `rgba(${pulse.rgb}, ${pulse.alpha})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(pulse.x, pulse.y, pulse.radius, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      function drawDragPreview() {
+        if (!drag) return;
+        const pullX = drag.startX - drag.x;
+        const pullY = drag.startY - drag.y;
+        const distance = Math.hypot(pullX, pullY);
+        const mass = Number(massInput.value);
+        const radius = Math.max(2.2, Math.cbrt(mass) * 3.2);
+        const style = styleForMass(mass);
+
+        ctx.save();
+        ctx.setLineDash([5, 6]);
+        ctx.strokeStyle = 'rgba(112, 215, 255, 0.65)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(drag.startX, drag.startY);
+        ctx.lineTo(drag.x, drag.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        if (distance >= 6) {
+          ctx.strokeStyle = 'rgba(197, 242, 255, 0.85)';
+          ctx.beginPath();
+          ctx.moveTo(drag.startX, drag.startY);
+          ctx.lineTo(drag.startX + pullX * 0.6, drag.startY + pullY * 0.6);
+          ctx.stroke();
+        }
+
+        ctx.shadowColor = style.color;
+        ctx.shadowBlur = 16;
+        ctx.fillStyle = style.color;
+        ctx.beginPath();
+        ctx.arc(drag.startX, drag.startY, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#a9d9ed';
+        ctx.font = '11px Consolas, monospace';
+        ctx.fillText(distance < 6 ? 'PLACE AT REST' : `VELOCITY ${Math.round(distance * 1.7)}`, drag.startX + 13, drag.startY - 13);
+        ctx.restore();
+      }
+
+      function frame(now) {
+        const dt = Math.min(0.035, Math.max(0, (now - lastTime) / 1000));
+        lastTime = now;
+        if (!paused) {
+          const steps = 3;
+          for (let i = 0; i < steps; i++) updatePhysics(dt / steps);
+          recordTrails();
+          updateCounter();
+        }
+        drawBackground(now);
+        drawTrails();
+        drawPulses(dt);
+        drawBodies();
+        drawDragPreview();
+        requestAnimationFrame(frame);
+      }
+
+      function pointerPosition(event) {
+        const rect = canvas.getBoundingClientRect();
+        return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+      }
+
+      canvas.addEventListener('pointerdown', event => {
+        if (event.button !== 0) return;
+        const point = pointerPosition(event);
+        drag = { startX: point.x, startY: point.y, x: point.x, y: point.y, id: event.pointerId };
+        canvas.setPointerCapture(event.pointerId);
+      });
+
+      canvas.addEventListener('pointermove', event => {
+        if (!drag || drag.id !== event.pointerId) return;
+        const point = pointerPosition(event);
+        drag.x = point.x;
+        drag.y = point.y;
+      });
+
+      function releaseBody(event) {
+        if (!drag || drag.id !== event.pointerId) return;
+        const point = pointerPosition(event);
+        drag.x = point.x;
+        drag.y = point.y;
+        const dx = drag.startX - drag.x;
+        const dy = drag.startY - drag.y;
+        const distance = Math.hypot(dx, dy);
+        const mass = Number(massInput.value);
+        if (distance < 6) {
+          addBody(drag.startX, drag.startY, 0, 0, mass);
+        } else {
+          addBody(drag.startX, drag.startY, dx * 1.7, dy * 1.7, mass);
+        }
+        drag = null;
+        setActivePreset('');
+      }
+
+      canvas.addEventListener('pointerup', releaseBody);
+      canvas.addEventListener('pointercancel', () => { drag = null; });
+      canvas.addEventListener('contextmenu', event => event.preventDefault());
+
+      gravityInput.addEventListener('input', () => {
+        document.getElementById('gravityValue').textContent = `${Number(gravityInput.value).toFixed(2)}×`;
+      });
+      expansionInput.addEventListener('input', () => {
+        document.getElementById('expansionValue').textContent = `${Number(expansionInput.value).toFixed(2)}×`;
+      });
+      massInput.addEventListener('input', () => {
+        document.getElementById('massValue').textContent = `${Number(massInput.value).toFixed(1)} M`;
+      });
+      trailsInput.addEventListener('change', () => {
+        if (!trailsInput.checked) {
+          for (const body of bodies) body.trail.length = 0;
+        }
+      });
+      pauseButton.addEventListener('click', () => setPaused(!paused));
+      document.getElementById('clearButton').addEventListener('click', () => {
+        bodies = [];
+        pulses = [];
+        drag = null;
+        setActivePreset('');
+        updateCounter();
+      });
+      galaxyButton.addEventListener('click', createGalaxy);
+      binaryButton.addEventListener('click', createBinary);
+
+      if ('ResizeObserver' in window) {
+        new ResizeObserver(resizeCanvas).observe(canvas);
+      } else {
+        window.addEventListener('resize', resizeCanvas);
+      }
+      resizeCanvas();
+      createGalaxy();
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
